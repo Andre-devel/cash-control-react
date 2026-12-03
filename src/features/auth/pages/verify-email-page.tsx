@@ -11,6 +11,7 @@ import { AuthStatus, AuthStatusText } from '@/features/auth/components/auth-stat
 import { resendVerificationSchema } from '@/features/auth/schemas/verify-email.schema'
 import { useVerifyEmail } from '@/features/auth/hooks/use-verify-email'
 import { useResendVerification } from '@/features/auth/hooks/use-resend-verification'
+import { toast } from '@/lib/toast'
 import { ROUTES } from '@/app/router/routes'
 import type { ResendVerificationFormValues } from '@/features/auth/schemas/verify-email.schema'
 
@@ -45,7 +46,11 @@ export default function VerifyEmailPage() {
   }, [token])
 
   function onResendSubmit(data: ResendVerificationFormValues) {
-    resendMutation.mutate(data.email)
+    resendMutation.mutate(data.email, {
+      onError: () => {
+        toast.error('Não foi possível reenviar o e-mail. Tente novamente em instantes.')
+      },
+    })
   }
 
   const resendBlock = resendMutation.isSuccess ? (
