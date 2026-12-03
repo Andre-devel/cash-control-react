@@ -467,8 +467,17 @@ export function ImportFaturaDialog({ open, onClose }: ImportFaturaDialogProps) {
     })
   }
 
+  /**
+   * O que "Selecionar todos" marca: nem a duplicata, nem a possível duplicata. Esta só entra
+   * marcada uma a uma, para que marcar o cartão inteiro não duplique a parcela que a fatura já
+   * tem, vinda de outra origem (PDF × banco).
+   */
+  function bulkSelectableRows(group: FaturaImportGroupPreview): FaturaImportPreviewRow[] {
+    return group.rows.filter((row) => !isDuplicate(group, row) && !row.possibleDuplicate)
+  }
+
   function toggleGroup(group: FaturaImportGroupPreview) {
-    const importable = group.rows.filter((row) => !isDuplicate(group, row))
+    const importable = bulkSelectableRows(group)
     const allSelected = importable.every((row) => selected.has(row.externalRef))
     setSelected((current) => {
       const next = new Set(current)
@@ -769,10 +778,10 @@ export function ImportFaturaDialog({ open, onClose }: ImportFaturaDialogProps) {
                             className="checkbox"
                             aria-label={`Selecionar todos do cartão ${group.cardLast4}`}
                             checked={
-                              group.rows.filter((row) => !isDuplicate(group, row)).length > 0 &&
-                              group.rows
-                                .filter((row) => !isDuplicate(group, row))
-                                .every((row) => selected.has(row.externalRef))
+                              bulkSelectableRows(group).length > 0 &&
+                              bulkSelectableRows(group).every((row) =>
+                                selected.has(row.externalRef),
+                              )
                             }
                             onChange={() => toggleGroup(group)}
                           />

@@ -839,6 +839,45 @@ describe('ImportFaturaDialog — fetching from the bank', () => {
     expect(getLastFaturaCommit()!.format).toBe('OPEN_FINANCE')
     expect(getLastFaturaCommit()!.rows.map((row) => row.externalRef)).toEqual(['ref-sorvete-1'])
   })
+
+  it('select-all of the card never checks a possible duplicate, which stays opt-in row by row', async () => {
+    linkCard1()
+    const base = previewWithRepeatedMerchant()
+    const possible = { ...base.groups[0]!.rows[1]!, possibleDuplicate: true }
+    server.use(
+      http.post('*/cards/card-1/invoices/import/bank-preview', () =>
+        HttpResponse.json({
+          ...base,
+          fileName: null,
+          format: 'OPEN_FINANCE',
+          groups: [{ ...base.groups[0]!, rows: [base.groups[0]!.rows[0]!, possible] }],
+        }),
+      ),
+    )
+    const user = userEvent.setup()
+    renderDialog()
+
+    const bills = await screen.findByRole('combobox', { name: /fatura do banco do cartão/i })
+    await screen.findByRole('option', { name: 'Fechada · venc. 07/07' })
+    await user.selectOptions(bills, 'bill-07')
+    await chooseAccount(user)
+    await user.click(screen.getByRole('button', { name: /buscar do banco/i }))
+    await screen.findByText('possível duplicata')
+
+    const selectAll = screen.getByRole('checkbox', { name: /selecionar todos do cartão/i })
+    const possibleRow = within(screen.getByTestId(`fatura-row-${possible.lineNumber}`)).getByRole(
+      'checkbox',
+    )
+    // Já vem com tudo o que é seguro marcado: desmarcar e marcar de novo não leva a duplicata.
+    expect(selectAll).toBeChecked()
+    await user.click(selectAll)
+    await user.click(selectAll)
+    expect(possibleRow).not.toBeChecked()
+
+    await user.click(possibleRow)
+    expect(possibleRow).toBeChecked()
+    expect(selectAll).toBeChecked()
+  })
 })
 
 describe('ImportFaturaDialog — regra a partir da correção', () => {
